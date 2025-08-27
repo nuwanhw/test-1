@@ -52,6 +52,31 @@ git push -u origin main
 
 Your app entry is `main:app` (ASGI). The WSGI config imports it as `application` for PythonAnywhere.
 
+## CI/CD: GitHub Actions → PythonAnywhere
+
+On push to `main`, a workflow deploys to PythonAnywhere via SSH.
+
+Set the following GitHub repository secrets:
+
+- `PA_SSH_PRIVATE_KEY`: Private key matching your PythonAnywhere authorized key
+- `PA_SSH_HOST`: SSH host (e.g. `ssh.pythonanywhere.com`)
+- `PA_USERNAME`: Your PythonAnywhere username
+- `PA_APP_DIR`: Absolute path on PythonAnywhere to deploy into (e.g. `/home/<user>/sites/test-1`)
+- `GIT_REMOTE_URL`: Repo URL (e.g. `https://github.com/<user>/test-1.git`)
+- `PA_SITE`: Your PythonAnywhere webapp domain (e.g. `<user>.pythonanywhere.com`)
+
+Workflow location: `.github/workflows/deploy.yml`.
+
+The workflow will:
+- Clone or update the repo in `PA_APP_DIR`
+- Create/ensure venv at `$HOME/.virtualenvs/test-1`
+- Install `requirements.txt`
+- Reload the web app using `pa_reload_webapp.py`
+
+Ensure in PythonAnywhere Web tab:
+- WSGI config file points to `pythonanywhere_wsgi.py` in `PA_APP_DIR`
+- Environment variables `MONGODB_URI` and `DB_NAME` are set
+
 ## Notes
 
 - This API does not enforce schemas; data is saved exactly as sent.

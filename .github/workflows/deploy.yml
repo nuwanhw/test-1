@@ -1,0 +1,62 @@
+name: Deploy to PythonAnywhere
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: |
+            ${{ secrets.PA_SSH_PRIVATE_KEY }}
+
+      - name: Add PythonAnywhere to known_hosts
+        run: |
+          ssh-keyscan -H ${{ secrets.PA_SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy on PythonAnywhere
+        env:
+          PA_SSH_HOST: ${{ secrets.PA_SSH_HOST }}
+          PA_USERNAME: ${{ secrets.PA_USERNAME }}
+          PA_APP_DIR: ${{ secrets.PA_APP_DIR }}
+          GIT_REMOTE_URL: ${{ secrets.GIT_REMOTE_URL }}
+          PA_SITE: ${{ secrets.PA_SITE }}
+        run: |
+          ssh ${PA_USERNAME}@${PA_SSH_HOST} bash -s << 'EOF'
+          set -euo pipefail
+          APP_DIR="${PA_APP_DIR}"
+          REPO_URL="${GIT_REMOTE_URL}"
+          VENV_DIR="$HOME/.virtualenvs/test-1"
+
+          mkdir -p "${APP_DIR}"
+          if [ ! -d "${APP_DIR}/.git" ]; then
+            git clone "${REPO_URL}" "${APP_DIR}"
+          else
+            cd "${APP_DIR}"
+            git fetch --all --prune
+            git reset --hard origin/main
+          fi
+
+          cd "${APP_DIR}"
+
+          # Ensure virtualenv exists
+          if [ ! -d "${VENV_DIR}" ]; then
+            python3.10 -m venv "${VENV_DIR}"
+          fi
+          source "${VENV_DIR}/bin/activate"
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+          # Reload the webapp
+          pa_reload_webapp.py "${PA_SITE}"
+          EOF
+
+
